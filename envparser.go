@@ -54,6 +54,7 @@ func loadEndpointsFromEnv(environ []string) []Endpoint {
 			name = parts[0]
 
 			headerKey := strings.TrimSuffix(parts[1], headerValueSuffix)
+			headerKey = strings.ToLower(strings.ReplaceAll(headerKey, "_", "-"))
 			if headerKey == "" {
 				continue
 			}

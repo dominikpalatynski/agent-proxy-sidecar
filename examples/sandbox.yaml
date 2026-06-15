@@ -1,0 +1,42 @@
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: claude-agent
+spec:
+  podTemplate:
+    spec:
+      restartPolicy: Never
+      containers:
+        # The agent. No API key here — it only knows the local proxy address.
+        - name: claude-code
+          image: ghcr.io/anthropics/claude-code:latest
+          env:
+            # Point Claude Code at the sidecar instead of the real API.
+            - name: ANTHROPIC_BASE_URL
+              value: "http://localhost:8080"
+            # A non-empty value is required, but it is never used by the
+            # upstream: the sidecar overwrites the x-api-key header with the
+            # real secret.
+            - name: ANTHROPIC_API_KEY
+              value: "placeholder"
+
+        # The proxy sidecar from this repo. Holds the real credentials.
+        - name: proxy-sidecar
+          image: agent-proxy-sidecar:latest
+          ports:
+            - containerPort: 8080
+          env:
+            # Endpoint named "ANTHROPIC": listen on 8080, forward to the API.
+            - name: HTTP_SIDECAR_ANTHROPIC_PORT
+              value: "8080"
+            - name: HTTP_SIDECAR_ANTHROPIC_URL
+              value: "https://api.anthropic.com"
+            # Injected header: x-api-key (from the Kubernetes secret).
+            - name: HTTP_SIDECAR_ANTHROPIC_HEADER_X_API_KEY_VALUE
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic-api-key
+                  key: api-key
+            # Injected header: anthropic-version.
+            - name: HTTP_SIDECAR_ANTHROPIC_HEADER_ANTHROPIC_VERSION_VALUE
+              value: "2023-06-01"
